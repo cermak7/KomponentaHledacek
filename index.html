@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <title>Coffee API Watcher</title>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      margin: 0;
+      padding: 20px;
+    }
+
+    .card {
+      max-width: 500px;
+      margin: auto;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      margin-top: 0;
+      text-align: center;
+    }
+
+    .status {
+      font-weight: bold;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+
+    .online {
+      color: #155724;
+      background: #d4edda;
+    }
+
+    .offline {
+      color: #721c24;
+      background: #f8d7da;
+    }
+
+    .update {
+      font-size: 0.9em;
+      color: #666;
+      margin-bottom: 10px;
+    }
+
+    .changed {
+      color: #856404;
+      background: #fff3cd;
+      padding: 8px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      animation: fade 3s ease;
+    }
+
+    @keyframes fade {
+      from { opacity: 1; }
+      to { opacity: 0.3; }
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      background: #f1f3f5;
+      margin: 5px 0;
+      padding: 10px;
+      border-radius: 8px;
+    }
+  </style>
+
+  <script type="text/babel">
+    const { useEffect, useState, useRef } = React;
+    const API_URL = "https://crm.skch.cz/ajax0/procedure.php";
+    const AUTH = "Basic " + btoa("coffe:kafe");
+
+    function App() {
+      const [status, setStatus] = useState("CHECKING");
+      const [drinks, setDrinks] = useState([]);
+      const [lastUpdate, setLastUpdate] = useState("-");
+      const [changed, setChanged] = useState(false);
+      const lastData = useRef(null);
+
+      useEffect(() => {
+        Notification.requestPermission();
+        checkApi();
+        const interval = setInterval(checkApi, 10000);
+        return () => clearInterval(interval);
+      }, []);
+
+      async function checkApi() {
+        try {
+          const res = await fetch(`${API_URL}?cmd=getTypesList`, { headers: { Authorization: AUTH } });
+          if (!res.ok) throw new Error();
+          const data = await res.json();
+          setStatus("ONLINE");
+          setLastUpdate(new Date().toLocaleTimeString());
+          if (lastData.current && JSON.stringify(lastData.current) !== JSON.stringify(data)) {
+            notify("☕ Nové kafe", "Data se změnila");
+            setChanged(true);
+            setTimeout(() => setChanged(false), 3000);
+          }
+          lastData.current = data;
+          setDrinks(data);
+        } catch {
+          setStatus("OFFLINE");
+        }
+      }
+
+      function notify(title, body) {
+        if (Notification.permission === "granted") new Notification(title, { body });
+      }
+
+      return (
+        <div className="card">
+          <h1>☕ Coffee Watcher</h1>
+          <p>
+            Stav API: <span className={`status ${status === "ONLINE" ? "online" : "offline"}`}>{status}</span>
+          </p>
+          <p className="update">Poslední aktualizace: {lastUpdate}</p>
+          {changed && <div className="changed">🔄 Data byla změněna</div>}
+          <h3>Nápoje</h3>
+          <ul>
+            {Object.values(drinks).map((d, i) => <li key={i}>{d.typ}</li>)}
+          </ul>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+</body>
+</html>
